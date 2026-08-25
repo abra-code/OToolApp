@@ -1,4 +1,5 @@
 # OTool
+![OTool Icon](Icon/OTool-macOS-256x256@1x.png)
 
 A native macOS GUI front-end for `otool` — a structured, searchable Mach-O binary inspector. Drop an app, framework, or binary on OTool and it discovers every Mach-O inside, then presents the most useful `otool` outputs (linked libraries, load commands, headers, sections, disassembly, and symbols) in a multi-tab window.
 
