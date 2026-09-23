@@ -72,6 +72,7 @@
             "systemImage": "arrow.up.right.square",
             "buttonStyle": "plain",
             "actionID": "OTool.reveal.finder",
+            "help": "Show the current binary in Finder",
             "disabled": true
           }
         }
