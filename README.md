@@ -68,12 +68,17 @@ Multiple dropped items are handled separately, so each gets its own command invo
 
 ## Building and Signing
 
-The app runs as-is; it invokes the system command-line tools and bundles nothing to build. After changing scripts or UI JSON, re-sign the bundle so the signature stays valid:
+A clone of this repository holds only OTool's own files: scripts, UI JSON, `Command.json` and resources. The OMC engine (the executable in `Contents/MacOS` and `Contents/Frameworks/Abracode.framework`) is not in the repository, so the bundle does not launch until AppletBuilder, part of [OMC](https://github.com/abra-code/OMC), has built it. Building installs the engine and signs the bundle; OTool has no helper binaries of its own to compile.
+
+Open `OTool.app` in AppletBuilder, pick a codesign identity in the **Build & Run** pane and press **Build**. Or use AppletBuilder's command-line tool:
 
 ```bash
-./codesign_applet.sh OTool.app -                                    # ad-hoc (local use)
-./codesign_applet.sh OTool.app "Developer ID Application: ..."       # for distribution
+AB="/path/to/AppletBuilder.app/Contents/Resources/Agents/appletbuilder"
+"$AB" build OTool.app                                              # ad-hoc (local use)
+"$AB" build OTool.app --identity "Developer ID Application: ..."    # for distribution
 ```
+
+Build again after changing scripts or UI JSON, so the signature stays valid.
 
 Developer ID signing enables the hardened runtime and a timestamp; for distribution the app should then be notarized with `xcrun notarytool`.
 
