@@ -346,8 +346,29 @@ reload_current_tab() {
 # and binary.selected
 # ──────────────────────────────────────────────────────────────
 
+# choose_arch <space-separated archs>
+# The slice a window inspects: the one already chosen, while the binary still has it; else the one
+# matching this machine (an arm64e-only slice counts on an arm64 host); else the first. Prints
+# nothing for a thin binary, whose tools take no -arch.
+choose_arch() {
+    local archs="$1"
+    local count="$(echo "$archs" | /usr/bin/wc -w | /usr/bin/tr -d ' ')"
+    [ "$count" -gt 1 ] || return 0
+    local saved="$(current_arch)"
+    local host="$(/usr/bin/uname -m)"
+    if [ -n "$saved" ] && word_in_list "$saved" "$archs"; then
+        echo "$saved"
+    elif word_in_list "$host" "$archs"; then
+        echo "$host"
+    elif [ "$host" = "arm64" ] && word_in_list "arm64e" "$archs"; then
+        echo "arm64e"
+    else
+        echo "$archs" | /usr/bin/awk '{print $1}'
+    fi
+}
+
 update_binary_header() {
-    local bin dir type archs count arch saved host
+    local bin dir type archs count arch
     bin=$(current_binary)
     dir=$(state_dir)
     if [ -z "$bin" ]; then
@@ -367,19 +388,11 @@ update_binary_header() {
     if [ "$count" -gt 1 ]; then
         # shellcheck disable=SC2086
         set_prop "$ARCH_PICKER_ID" "options" "$(json_array $archs)"
-        saved=$(current_arch)
-        host=$(/usr/bin/uname -m)
-        if [ -n "$saved" ] && word_in_list "$saved" "$archs"; then
-            arch="$saved"
-        elif word_in_list "$host" "$archs"; then
-            # Prefer the slice matching this machine
-            arch="$host"
-        elif [ "$host" = "arm64" ] && word_in_list "arm64e" "$archs"; then
-            arch="arm64e"
-        else
-            arch=$(echo "$archs" | /usr/bin/awk '{print $1}')
-        fi
-        echo "$arch" > "$dir/arch.txt"
+        arch=$(choose_arch "$archs")
+        # Rewritten only on a change: at window open seed_window_state has already chosen it, and
+        # rewriting the same slice truncates arch.txt for a moment, in which a tab loader running
+        # beside this would read no slice (otool then lists every slice) or see itself superseded.
+        [ "$arch" = "$(current_arch)" ] || echo "$arch" > "$dir/arch.txt"
         # Pickers select by 1-based option index, not by name
         set_value "$ARCH_PICKER_ID" "$(list_index_of "$arch" "$archs")"
         set_visible "$ARCH_PICKER_ID" 1
@@ -456,6 +469,14 @@ seed_window_state() {
 
     first=$(/usr/bin/head -n 1 "$tmp_tsv" | /usr/bin/cut -f3)
     echo "$first" > "$dir/current.txt"
+    # The slice is chosen here, before binaries.tsv lets any view handler start, and not first by
+    # the header (content.load). A tab loader captures binary|arch when it starts and discards its
+    # work when that has changed by the time it is done: a fat binary's Libraries tab, loading
+    # beside content.load, saw arch.txt go from empty to the host's slice and stayed empty.
+    # update_binary_header then keeps this choice (choose_arch prefers the saved slice).
+    if [ -n "$first" ]; then
+        choose_arch "$(detect_architectures "$first")" > "$dir/arch.txt"
+    fi
     /bin/mv "$tmp_tsv" "$dir/binaries.tsv"
 }
 
